@@ -1,29 +1,35 @@
-/* 
- * KỊCH BẢN: TRUY QUÉT TÀI KHOẢN ĐẦU CƠ (SPAM/FRAUD DETECTION)
- * ---------------------------------------------------------
- * LOGIC XỬ LÝ:
- * 1. GROUP BY user_id: Nhóm dữ liệu theo từng khách hàng.
- * 2. COUNT(*): Đếm tất cả các dòng để lấy tổng số lần đặt phòng.
- * 3. SUM(CASE WHEN...): Chỉ cộng thêm 1 nếu trạng thái là 'CANCELLED'.
- * 4. HAVING: Lọc các user thỏa mãn đồng thời cả 2 ngưỡng vi phạm.
+/* * CHIẾN THUẬT: TỐI ƯU GÁN ĐƠN (DRIVER ASSIGNMENT)
+ * ----------------------------------------------
+ * MỤC TIÊU: Tìm tài xế gần nhất, uy tín nhất và đang sẵn sàng.
+ * QUY TẮC SẮP XẾP: 
+ * 1. Ưu tiên Khoảng cách (Gần nhất đứng đầu).
+ * 2. Nếu bằng khoảng cách -> Ưu tiên Điểm tín nhiệm cao hơn.
  */
 
--- [Thực thi]: Truy xuất danh sách các tài khoản nghi vấn
 SELECT 
-    user_id,
-    COUNT(*) AS total_bookings,
-    SUM(CASE WHEN status = 'CANCELLED' THEN 1 ELSE 0 END) AS cancelled_count
+    driver_id, 
+    full_name, 
+    distance_km, 
+    trust_score
 FROM 
-    Bookings
-GROUP BY 
-    user_id
--- Điều kiện lọc ĐỒNG THỜI các tiêu chí gian lận
-HAVING 
-    COUNT(*) >= 10 
-    AND SUM(CASE WHEN status = 'CANCELLED' THEN 1 ELSE 0 END) > 5;
+    Drivers
+WHERE 
+    -- Điều kiện 1: Tài xế phải đang sẵn sàng nhận đơn
+    status = 'AVAILABLE'
+    
+    -- Điều kiện 2: Vượt qua ngưỡng điểm tín nhiệm (Tham số đã được Backend chuẩn hóa)
+    AND trust_score >= 80 
+
+-- Sắp xếp đa tầng (Multi-level Sorting)
+ORDER BY 
+    -- Tầng 1: Khoảng cách tăng dần (Ai gần quán hơn thì đứng trước)
+    distance_km ASC, 
+    
+    -- Tầng 2: Điểm tín nhiệm giảm dần (Nếu cùng khoảng cách, ai uy tín hơn đứng trước)
+    trust_score DESC;
 
 /*
- * LƯU Ý: 
- * - Kỹ thuật SUM(CASE WHEN...) giúp ta "đếm" có điều kiện mà không cần 
- *   phải viết nhiều câu Subquery phức tạp, giúp tối ưu hiệu năng.
+ * GHI CHÚ KỸ THUẬT: 
+ * - Việc lọc 'AVAILABLE' giúp loại bỏ ngay các tài xế đang bị khóa hoặc bận.
+ * - Order by distance_km ASC giúp giải quyết triệt để nỗi đau "đồ ăn nguội".
  */
